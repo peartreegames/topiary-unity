@@ -37,8 +37,10 @@ namespace PeartreeGames.Topiary.Unity.Editor
             {
                 var absPath = Application.dataPath[..^6] + ctx.assetPath;
                 var size = Library.calculateCompileSize(absPath, logPtr, severity);
+                if (size == UIntPtr.Zero) throw new InvalidDataException("Compilation failed, see errors above.");
                 var output = new byte[(int)size];
-                _ = Library.compile(absPath, output, size, logPtr, severity);
+                if (Library.compile(absPath, output, size, logPtr, severity) == UIntPtr.Zero)
+                    throw new InvalidDataException("Compilation failed, see errors above.");
                  
                 using var memStream = new MemoryStream(output);
                 using var reader = new BinaryReader(memStream);
