@@ -118,7 +118,7 @@ namespace PeartreeGames.Topiary.Unity
                 yield break;
             }
 
-            var loc = Addressables.LoadResourceLocationsAsync(data);
+            var loc = Addressables.LoadResourceLocationsAsync(data, typeof(ByteData));
             yield return loc;
             if (loc.Status != AsyncOperationStatus.Succeeded || loc.Result == null ||
                 loc.Result.Count == 0)
@@ -135,7 +135,7 @@ namespace PeartreeGames.Topiary.Unity
             if (Data == null)
             {
                 Log($"{gameObject.name} ByteData could not be loaded",
-                    Library.Severity.Error);
+                    Library.Severity.Warn);
                 yield break;
             }
 
