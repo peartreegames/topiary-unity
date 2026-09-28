@@ -56,6 +56,16 @@ namespace PeartreeGames.Topiary.Unity
         public static extern void selectContinue(IntPtr vmPtr);
 
         [DllImport("topi", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void continueRun(IntPtr vmPtr);
+
+        [DllImport("topi", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void suspendVm(IntPtr vmPtr);
+
+        [DllImport("topi", CallingConvention = CallingConvention.Cdecl)]
+        [return: MarshalAs(UnmanagedType.U1)]
+        public static extern bool isInJump(IntPtr vmPtr);
+
+        [DllImport("topi", CallingConvention = CallingConvention.Cdecl)]
         [return: MarshalAs(UnmanagedType.U1)]
         public static extern bool canContinue(IntPtr vmPtr);
 

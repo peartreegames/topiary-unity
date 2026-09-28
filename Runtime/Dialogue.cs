@@ -28,6 +28,7 @@ namespace PeartreeGames.Topiary.Unity
         private GCHandle _pinnedHandle;
         private IntPtr _vmPtr;
         private Coroutine _playCoroutine;
+        private bool _stale;
         public string[] Tags => tags;
 
         public static event Func<Dialogue, IEnumerator> OnStart;
@@ -42,6 +43,7 @@ namespace PeartreeGames.Topiary.Unity
         public static readonly State State = new();
         public static readonly Dictionary<string, Speaker> Speakers = new();
         public static readonly Dictionary<IntPtr, Dialogue> Dialogues = new();
+        public static Dialogue Calling { get; internal set; }
 
         private static readonly List<TopiAttribute.FuncPtr> FunctionPtrs = new();
 
@@ -181,13 +183,25 @@ namespace PeartreeGames.Topiary.Unity
             if (file.IsValid()) file.ReleaseAsset();
         }
 
+        public static void Invalidate()
+        {
+            foreach (var dialogue in Dialogues.Values) dialogue._stale = true;
+        }
+
         public static void AddSpeaker(Speaker speaker) => Speakers[speaker.Id] = speaker;
         public static void RemoveSpeaker(Speaker speaker) => Speakers.Remove(speaker.Id);
 
         public void Continue()
         {
-            if (IsVmValid) Library.selectContinue(_vmPtr);
+            if (IsVmValid) Library.continueRun(_vmPtr);
         }
+
+        public void Suspend()
+        {
+            if (IsVmValid) Library.suspendVm(_vmPtr);
+        }
+
+        public bool IsInJump => IsVmValid && Library.isInJump(_vmPtr);
 
         public void SelectChoice(int index)
         {
@@ -208,6 +222,12 @@ namespace PeartreeGames.Topiary.Unity
 
         public IEnumerator PlayCoroutine(string start = null)
         {
+            if (_stale)
+            {
+                _stale = false;
+                yield return SetFile(file);
+            }
+
             if (!IsVmValid) yield break;
             SetState(State.Value);
             yield return null;

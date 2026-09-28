@@ -49,7 +49,17 @@ namespace PeartreeGames.Topiary.Unity
                     return default;
                 }
                 var args = TopiValue.CreateArgs(argsPtr, count);
-                return Slots[slot](args);
+                var outer = Dialogue.Calling;
+                Dialogue.Dialogues.TryGetValue(vmPtr, out var calling);
+                Dialogue.Calling = calling;
+                try
+                {
+                    return Slots[slot](args);
+                }
+                finally
+                {
+                    Dialogue.Calling = outer;
+                }
             }
             catch (Exception e)
             {
