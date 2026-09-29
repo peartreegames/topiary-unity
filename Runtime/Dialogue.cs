@@ -29,6 +29,8 @@ namespace PeartreeGames.Topiary.Unity
         private IntPtr _vmPtr;
         private Coroutine _playCoroutine;
         private bool _stale;
+        private bool _running;
+        private static bool _quitting;
         public string[] Tags => tags;
 
         public static event Func<Dialogue, IEnumerator> OnStart;
@@ -74,6 +76,9 @@ namespace PeartreeGames.Topiary.Unity
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
         private static void Init()
         {
+            _quitting = false;
+            Application.quitting -= OnQuitting;
+            Application.quitting += OnQuitting;
             State.Clear();
             Speakers.Clear();
             Dialogues.Clear();
@@ -166,8 +171,12 @@ namespace PeartreeGames.Topiary.Unity
 
         private void OnDestroy()
         {
+            // A scene unloaded mid-run still ends the run, so whoever is listening can clean up.
+            if (_running && !_quitting) End();
             Release();
         }
+
+        private static void OnQuitting() => _quitting = true;
 
         private void Release()
         {
@@ -229,6 +238,7 @@ namespace PeartreeGames.Topiary.Unity
             }
 
             if (!IsVmValid) yield break;
+            _running = true;
             SetState(State.Value);
             yield return null;
 
@@ -282,6 +292,7 @@ namespace PeartreeGames.Topiary.Unity
 
         private void End()
         {
+            _running = false;
             var state = GetState();
             State.Amend(state);
             if (_previousSpeaker != null) _previousSpeaker.StopSpeaking();
