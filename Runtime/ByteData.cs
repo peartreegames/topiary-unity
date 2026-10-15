@@ -16,6 +16,8 @@ namespace PeartreeGames.Topiary.Unity
         /// </summary>
         public byte[] bytes;
 
+        public Translation[] translations;
+
         [SerializeField] private string[] externs;
         [SerializeField] private List<string> boughs;
 
@@ -27,6 +29,21 @@ namespace PeartreeGames.Topiary.Unity
             _externSet ??= new HashSet<string>(externs ?? Array.Empty<string>());
 
         public List<string> Boughs => boughs;
+
+        [Serializable]
+        public struct Translation
+        {
+            public string locale;
+            public byte[] bytes;
+        }
+
+        public byte[] TranslationFor(string locale)
+        {
+            if (translations == null || string.IsNullOrEmpty(locale)) return null;
+            foreach (var translation in translations)
+                if (translation.locale == locale) return translation.bytes;
+            return null;
+        }
 
         // Mirrors topiary/src/types/value.zig `Type`.
         private enum ConstantTag : byte

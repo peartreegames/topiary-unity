@@ -46,6 +46,7 @@ namespace PeartreeGames.Topiary.Unity
         public static readonly Dictionary<string, Speaker> Speakers = new();
         public static readonly Dictionary<IntPtr, Dialogue> Dialogues = new();
         public static Dialogue Calling { get; internal set; }
+        public static string Locale { get; private set; }
 
         private static readonly List<TopiAttribute.FuncPtr> FunctionPtrs = new();
 
@@ -166,7 +167,36 @@ namespace PeartreeGames.Topiary.Unity
                 yield break;
             }
             Dialogues.Add(_vmPtr, this);
+            ApplyLocale();
             LoadFunctions();
+        }
+
+        public static void SetLocale(string locale)
+        {
+            Locale = locale;
+            foreach (var dialogue in Dialogues.Values) dialogue.ApplyLocale();
+        }
+
+        // The source language has no translation, so the VM falls back to the compiled text
+        private void ApplyLocale()
+        {
+            var translation = Data != null ? Data.TranslationFor(Locale) : null;
+            if (translation == null)
+            {
+                Library.removeLocale(_vmPtr);
+                return;
+            }
+
+            var handle = GCHandle.Alloc(translation, GCHandleType.Pinned);
+            try
+            {
+                if (!Library.setLocale(_vmPtr, handle.AddrOfPinnedObject(), (UIntPtr)translation.Length))
+                    Log($"{gameObject.name} could not load the {Locale} translation", Library.Severity.Warn);
+            }
+            finally
+            {
+                handle.Free();
+            }
         }
 
         private void OnDestroy()

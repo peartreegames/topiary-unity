@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace PeartreeGames.Topiary.Unity.Editor
 {
-    [ScriptedImporter(1, "topi")]
+    [ScriptedImporter(2, "topi")]
     public class TopiScriptedImporter : ScriptedImporter
     {
         [SerializeField] private Library.Severity severity = Library.Severity.Error;
@@ -53,6 +53,7 @@ namespace PeartreeGames.Topiary.Unity.Editor
 
                 reader.BaseStream.Position = 0;
                 bytedata.Parse(reader);
+                bytedata.translations = Translations(ctx);
                 if (bytedata.Boughs.Count == 0)
                 {
                     var empty = new TextAsset(text);
@@ -88,6 +89,20 @@ namespace PeartreeGames.Topiary.Unity.Editor
                 ctx.AddObjectToAsset("main", asset, icon);
                 ctx.SetMainObject(asset);
             }
+        }
+
+        // `topi loc generate <entry>.topi --folder <entry>.locales` writes <entry>.<locale>.topil files
+        private static ByteData.Translation[] Translations(AssetImportContext ctx)
+        {
+            var folder = Path.Combine(Path.GetDirectoryName(ctx.assetPath)!,
+                Path.GetFileNameWithoutExtension(ctx.assetPath) + ".locales");
+            if (!Directory.Exists(folder)) return Array.Empty<ByteData.Translation>();
+            return Directory.GetFiles(folder, "*.topil").Select(path =>
+            {
+                ctx.DependsOnSourceAsset(path.Replace('\\', '/'));
+                var name = Path.GetFileNameWithoutExtension(path);
+                return new ByteData.Translation { locale = name[(name.LastIndexOf('.') + 1)..], bytes = File.ReadAllBytes(path) };
+            }).ToArray();
         }
 
         private static Delegates.OutputLogDelegate Logger(AssetImportContext ctx,

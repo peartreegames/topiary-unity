@@ -28,6 +28,13 @@ namespace PeartreeGames.Topiary.Unity
         public static extern void destroyVm(IntPtr vmPtr);
 
         [DllImport("topi", CallingConvention = CallingConvention.Cdecl)]
+        [return: MarshalAs(UnmanagedType.U1)]
+        public static extern bool setLocale(IntPtr vmPtr, IntPtr dataPtr, UIntPtr dataLen);
+
+        [DllImport("topi", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void removeLocale(IntPtr vmPtr);
+
+        [DllImport("topi", CallingConvention = CallingConvention.Cdecl)]
         public static extern void start(IntPtr vmPtr,
             [MarshalAs(UnmanagedType.LPUTF8Str)] string bough);
 
