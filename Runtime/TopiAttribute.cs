@@ -79,7 +79,11 @@ namespace PeartreeGames.Topiary.Unity
 
             var topiAssembly = typeof(TopiAttribute).Assembly;
             var topiName = topiAssembly.GetName().Name;
+#if UNITY_6000_6_OR_NEWER
+            var assemblies = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
+#else
             var assemblies = AppDomain.CurrentDomain.GetAssemblies()
+#endif
                 .Where(a => a == topiAssembly || a.GetReferencedAssemblies().Any(r => r.Name == topiName));
 
             var methods = new List<FuncPtr>();
