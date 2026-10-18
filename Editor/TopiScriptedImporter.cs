@@ -1,8 +1,10 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEditor.AssetImporters;
@@ -11,14 +13,18 @@ using Object = UnityEngine.Object;
 
 namespace PeartreeGames.Topiary.Unity.Editor
 {
-    [ScriptedImporter(2, "topi")]
+    [ScriptedImporter(3, "topi")]
     public class TopiScriptedImporter : ScriptedImporter
     {
+        private static readonly Regex IncludeRegex = new(@"^\s*include\s+""([^""]+)""", RegexOptions.Multiline);
+
         [SerializeField] private Library.Severity severity = Library.Severity.Error;
         public override void OnImportAsset(AssetImportContext ctx)
         {
             using var streamReader = new StreamReader(ctx.assetPath, Encoding.UTF8);
             var text = streamReader.ReadToEnd();
+            // Included files compile into this one, so an edit to any of them, however deep, reimports it.
+            DependOnIncludes(ctx, ctx.assetPath, text, new HashSet<string> { ctx.assetPath });
             var fileName = Path.GetFileName(ctx.assetPath);
             var icon = Resources.Load<Texture2D>("topi");
             var byteIcon = Resources.Load<Texture2D>("byte");
@@ -88,6 +94,19 @@ namespace PeartreeGames.Topiary.Unity.Editor
                 icon = Resources.Load<Texture2D>("error");
                 ctx.AddObjectToAsset("main", asset, icon);
                 ctx.SetMainObject(asset);
+            }
+        }
+
+        private static void DependOnIncludes(AssetImportContext ctx, string path, string text, HashSet<string> seen)
+        {
+            var folder = Path.GetDirectoryName(path)!;
+            foreach (Match match in IncludeRegex.Matches(text))
+            {
+                var full = Path.GetFullPath(Path.Combine(folder, match.Groups[1].Value));
+                var include = Path.GetRelativePath(Directory.GetCurrentDirectory(), full).Replace('\\', '/');
+                if (!seen.Add(include) || !File.Exists(full)) continue;
+                ctx.DependsOnSourceAsset(include);
+                DependOnIncludes(ctx, include, File.ReadAllText(full), seen);
             }
         }
 
