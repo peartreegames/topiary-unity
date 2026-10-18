@@ -58,8 +58,8 @@ namespace PeartreeGames.Topiary.Unity
         private static Delegates.PanicHandlerDelegate _panicCallback;
         private static IntPtr _choicesPtr;
         private static IntPtr _linePtr;
-        private static IntPtr _subscriberPtr;
-        private static IntPtr _logPtr;
+        internal static IntPtr SubscriberPtr;
+        internal static IntPtr LogPtr;
         private static IntPtr _freePtr;
         private static IntPtr _panicPtr;
 
@@ -92,15 +92,21 @@ namespace PeartreeGames.Topiary.Unity
             _freeCallback = Free;
             _panicCallback = PanicCallback;
 
-            _subscriberPtr = Marshal.GetFunctionPointerForDelegate(_subscriberCallback);
+            SubscriberPtr = Marshal.GetFunctionPointerForDelegate(_subscriberCallback);
             _linePtr = Marshal.GetFunctionPointerForDelegate(_onLineCallback);
             _choicesPtr = Marshal.GetFunctionPointerForDelegate(_onChoicesCallback);
-            _logPtr = Marshal.GetFunctionPointerForDelegate(_onLogCallback);
+            LogPtr = Marshal.GetFunctionPointerForDelegate(_onLogCallback);
             _freePtr = Marshal.GetFunctionPointerForDelegate(_freeCallback);
             _panicPtr = Marshal.GetFunctionPointerForDelegate(_panicCallback);
             Library.setPanicHandler(_panicPtr);
 
             FunctionPtrs.AddRange(TopiAttribute.GetAllTopiMethodPtrs());
+        }
+
+        // Play mode runs Init on load; an editor-time reader has to ask for it.
+        internal static void EnsureInit()
+        {
+            if (_linePtr == IntPtr.Zero) Init();
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -158,7 +164,7 @@ namespace PeartreeGames.Topiary.Unity
             _pinnedHandle = GCHandle.Alloc(Data.bytes, GCHandleType.Pinned);
             var sourcePtr = _pinnedHandle.AddrOfPinnedObject();
             _vmPtr = Library.createVm(sourcePtr, (UIntPtr)Data.bytes.Length, _linePtr, _choicesPtr,
-                _subscriberPtr, _logPtr, logs);
+                SubscriberPtr, LogPtr, logs);
             if (_vmPtr == IntPtr.Zero)
             {
                 Log($"{gameObject.name} failed to create VM for {data.RuntimeKey}",
@@ -168,7 +174,7 @@ namespace PeartreeGames.Topiary.Unity
             }
             Dialogues.Add(_vmPtr, this);
             ApplyLocale();
-            LoadFunctions();
+            LoadFunctions(_vmPtr, Data);
         }
 
         public static void SetLocale(string locale)
@@ -177,21 +183,26 @@ namespace PeartreeGames.Topiary.Unity
             foreach (var dialogue in Dialogues.Values) dialogue.ApplyLocale();
         }
 
-        // The source language has no translation, so the VM falls back to the compiled text
         private void ApplyLocale()
         {
-            var translation = Data != null ? Data.TranslationFor(Locale) : null;
+            if (!ApplyLocale(_vmPtr, Data))
+                Log($"{gameObject.name} could not load the {Locale} translation", Library.Severity.Warn);
+        }
+
+        // The source language has no translation, so the VM falls back to the compiled text
+        internal static bool ApplyLocale(IntPtr vmPtr, ByteData data)
+        {
+            var translation = data != null ? data.TranslationFor(Locale) : null;
             if (translation == null)
             {
-                Library.removeLocale(_vmPtr);
-                return;
+                Library.removeLocale(vmPtr);
+                return true;
             }
 
             var handle = GCHandle.Alloc(translation, GCHandleType.Pinned);
             try
             {
-                if (!Library.setLocale(_vmPtr, handle.AddrOfPinnedObject(), (UIntPtr)translation.Length))
-                    Log($"{gameObject.name} could not load the {Locale} translation", Library.Severity.Warn);
+                return Library.setLocale(vmPtr, handle.AddrOfPinnedObject(), (UIntPtr)translation.Length);
             }
             finally
             {
@@ -460,12 +471,12 @@ namespace PeartreeGames.Topiary.Unity
             }
         }
 
-        private void LoadFunctions()
+        internal static void LoadFunctions(IntPtr vmPtr, ByteData data)
         {
             foreach (var func in FunctionPtrs)
             {
-                if (Data.Externs.Contains(func.Name))
-                    Library.setExternFunc(_vmPtr, func.Name, TopiAttribute.TrampolinePtr,
+                if (data.Externs.Contains(func.Name))
+                    Library.setExternFunc(vmPtr, func.Name, TopiAttribute.TrampolinePtr,
                         func.Arity, func.UserData, _freePtr);
             }
         }
