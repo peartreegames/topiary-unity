@@ -11,12 +11,12 @@ namespace PeartreeGames.Topiary.Unity
         public UnityEvent<Speaker> OnStartSpeaking => onStartSpeaking;
         public UnityEvent<Speaker> OnStopSpeaking => onStopSpeaking;
         
-        private void Awake()
+        private void OnEnable()
         {
             Dialogue.AddSpeaker(this);
         }
 
-        private void OnDestroy()
+        private void OnDisable()
         {
             Dialogue.RemoveSpeaker(this);
         }

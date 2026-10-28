@@ -239,7 +239,12 @@ namespace PeartreeGames.Topiary.Unity
         }
 
         public static void AddSpeaker(Speaker speaker) => Speakers[speaker.Id] = speaker;
-        public static void RemoveSpeaker(Speaker speaker) => Speakers.Remove(speaker.Id);
+        public static void RemoveSpeaker(Speaker speaker)
+        {
+            // Two speakers can share an Id while only one is enabled, so only the registered one leaves.
+            if (Speakers.TryGetValue(speaker.Id, out var registered) && registered == speaker)
+                Speakers.Remove(speaker.Id);
+        }
 
         public void Continue()
         {
