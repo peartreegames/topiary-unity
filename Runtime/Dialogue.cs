@@ -238,10 +238,16 @@ namespace PeartreeGames.Topiary.Unity
             foreach (var dialogue in Dialogues.Values) dialogue._stale = true;
         }
 
-        public static void AddSpeaker(Speaker speaker) => Speakers[speaker.Id] = speaker;
+        public static void AddSpeaker(Speaker speaker)
+        {
+            if (Speakers.TryGetValue(speaker.Id, out var registered) && registered && registered != speaker)
+                throw new InvalidOperationException(
+                    $"Speaker Id '{speaker.Id}' is already enabled on '{registered.name}'");
+            Speakers[speaker.Id] = speaker;
+        }
+
         public static void RemoveSpeaker(Speaker speaker)
         {
-            // Two speakers can share an Id while only one is enabled, so only the registered one leaves.
             if (Speakers.TryGetValue(speaker.Id, out var registered) && registered == speaker)
                 Speakers.Remove(speaker.Id);
         }
