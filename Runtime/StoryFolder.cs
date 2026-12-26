@@ -60,11 +60,29 @@ namespace PeartreeGames.Topiary.Unity
         public static ByteData Newest(ByteData built)
         {
             if (Root == null || built == null) return built;
-            if (Compiled.TryGetValue(built.name, out var known)) return known != null ? known : built;
-            if (TryCompile(built.name, out var data)) return Compiled[built.name] = data;
-            Errors += Problems;
-            Compiled[built.name] = null;
-            return built;
+            var data = Named(built.name);
+            return data != null ? data : built;
+        }
+
+        public static ByteData Named(string name)
+        {
+            if (Compiled.TryGetValue(name, out var known)) return known;
+            if (!TryCompile(name, out var data)) Errors += Problems;
+            return Compiled[name] = data;
+        }
+
+        public static List<(string script, string[] boughs)> Scripts()
+        {
+            var scripts = new List<(string, string[])>();
+            foreach (var path in Directory.GetFiles(Root, "*.topi", SearchOption.AllDirectories))
+            {
+                var name = Path.GetFileNameWithoutExtension(path);
+                if (!TryCompile(name, out var data)) continue;
+                if (data.Boughs.Count > 0) scripts.Add((name, data.Boughs.ToArray()));
+                UnityEngine.Object.Destroy(data);
+            }
+
+            return scripts;
         }
 
         private static (int, long) Stamp()

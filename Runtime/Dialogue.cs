@@ -31,7 +31,7 @@ namespace PeartreeGames.Topiary.Unity
         private bool _stale;
         private bool _running;
         private static bool _quitting;
-        public string[] Tags => tags;
+        public string[] Tags => tags ?? Array.Empty<string>();
         public string Bough => bough;
 
         public static event Func<Dialogue, IEnumerator> OnStart;
@@ -121,7 +121,15 @@ namespace PeartreeGames.Topiary.Unity
 
         private IEnumerator Start()
         {
-            yield return StartCoroutine(SetFile(file));
+            if (Data == null) yield return StartCoroutine(SetFile(file));
+        }
+
+        public static Dialogue Loose(ByteData data)
+        {
+            var dialogue = new GameObject(data.name).AddComponent<Dialogue>();
+            dialogue.Data = data;
+            dialogue.StartVm(data.name);
+            return dialogue;
         }
 
         public IEnumerator SetFile(AssetReferenceT<ByteData> data)
@@ -162,16 +170,21 @@ namespace PeartreeGames.Topiary.Unity
                 yield break;
             }
 
+            StartVm(data.RuntimeKey);
+        }
+
+        private void StartVm(object source)
+        {
             _pinnedHandle = GCHandle.Alloc(Data.bytes, GCHandleType.Pinned);
             var sourcePtr = _pinnedHandle.AddrOfPinnedObject();
             _vmPtr = Library.createVm(sourcePtr, (UIntPtr)Data.bytes.Length, _linePtr, _choicesPtr,
                 SubscriberPtr, LogPtr, logs);
             if (_vmPtr == IntPtr.Zero)
             {
-                Log($"{gameObject.name} failed to create VM for {data.RuntimeKey}",
+                Log($"{gameObject.name} failed to create VM for {source}",
                     Library.Severity.Error);
                 _pinnedHandle.Free();
-                yield break;
+                return;
             }
             Dialogues.Add(_vmPtr, this);
             ApplyLocale();
@@ -231,7 +244,7 @@ namespace PeartreeGames.Topiary.Unity
 
             // 3. NOW it is safe to unpin and release assets
             if (_pinnedHandle.IsAllocated) _pinnedHandle.Free();
-            if (file.IsValid()) file.ReleaseAsset();
+            if (file != null && file.IsValid()) file.ReleaseAsset();
         }
 
         public static void Invalidate()
