@@ -32,6 +32,7 @@ namespace PeartreeGames.Topiary.Unity
         private bool _running;
         private static bool _quitting;
         public string[] Tags => tags;
+        public string Bough => bough;
 
         public static event Func<Dialogue, IEnumerator> OnStart;
         public static event Action<Dialogue> OnEnd;
@@ -145,7 +146,7 @@ namespace PeartreeGames.Topiary.Unity
 
             var ao = data.LoadAssetAsync<ByteData>();
             yield return ao;
-            Data = ao.Result;
+            Data = StoryFolder.Newest(ao.Result);
             if (Data == null)
             {
                 Log($"{gameObject.name} ByteData could not be loaded",
