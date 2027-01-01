@@ -48,8 +48,16 @@ build_for() {
     done
 }
 
-build_for x86_64-macos       macOS \
-    zig-out/lib/libtopi.dylib "${PLUGINS_X64}/libtopi.dylib"
+MAC_DIR="$(mktemp -d)"
+trap 'rm -rf "${MAC_DIR}"' EXIT
+
+build_for x86_64-macos       "macOS Intel" \
+    zig-out/lib/libtopi.dylib "${MAC_DIR}/x86_64.dylib"
+
+build_for aarch64-macos      "macOS Apple Silicon" \
+    zig-out/lib/libtopi.dylib "${MAC_DIR}/arm64.dylib"
+
+python "${SCRIPT_DIR}/universal-dylib.py" "${MAC_DIR}/x86_64.dylib" "${MAC_DIR}/arm64.dylib" "${PLUGINS_X64}/libtopi.dylib"
 
 build_for x86_64-linux-gnu   Linux \
     zig-out/lib/libtopi.so    "${PLUGINS_X64}/libtopi.so"

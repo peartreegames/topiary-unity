@@ -70,7 +70,9 @@ copy() {
 echo "Fetching topi binaries from ${REPO} ${VERSION}"
 
 fetch_and_extract "topiary-x86_64-macos.tar.gz"
-copy "x86_64-macos/lib/libtopi.dylib"   "${PLUGINS_X64}/libtopi.dylib"
+fetch_and_extract "topiary-aarch64-macos.tar.gz"
+python "${SCRIPT_DIR}/universal-dylib.py" "${WORK_DIR}/x86_64-macos/lib/libtopi.dylib" \
+    "${WORK_DIR}/aarch64-macos/lib/libtopi.dylib" "${PLUGINS_X64}/libtopi.dylib"
 
 fetch_and_extract "topiary-x86_64-linux.tar.gz"
 copy "x86_64-linux/lib/libtopi.so"      "${PLUGINS_X64}/libtopi.so"
